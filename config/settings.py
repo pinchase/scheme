@@ -26,6 +26,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 if os.getenv("DB_NAME"):
     DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "NAME": os.environ["DB_NAME"], "USER": os.environ["DB_USER"], "PASSWORD": os.environ["DB_PASSWORD"], "HOST": os.getenv("DB_HOST", "db"), "PORT": os.getenv("DB_PORT", "5432"), "CONN_MAX_AGE": 600}}
 else:
+    if (os.getenv("RENDER") or not DEBUG) and not os.getenv("DATABASE_URL"):
+        raise RuntimeError("DATABASE_URL must point to PostgreSQL when DEBUG=0")
     DATABASES = {"default": dj_database_url.config(default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600)}
 AUTH_USER_MODEL = "core.User"
 AUTH_PASSWORD_VALIDATORS = [
