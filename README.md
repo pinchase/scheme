@@ -45,6 +45,8 @@ PostgreSQL is recommended for production. SQLite is supported locally for develo
 
 ## Main routes
 
+- `/` is the public landing page; `/login` and `/register` are separate authentication pages; `/dashboard` is the authenticated application.
+- Unauthenticated visits to `/dashboard` are redirected to `/login`. Successful sign-in opens `/dashboard`; signing out returns to `/`.
 - `POST /api/auth/register/`, `POST /api/auth/token/`, `POST /api/auth/token/refresh/`
 - `GET/PATCH /api/profile/`, `GET /api/wallet/`, `GET /api/transactions/`
 - `POST /api/deposits/`, `POST /api/withdrawals/`
