@@ -1,0 +1,63 @@
+# Tawi — Membership, activities and wallet platform
+
+Tawi is a Django REST + React application foundation for a deposit-based membership platform. It uses PostgreSQL in production, a double-entry immutable financial ledger, isolated per-deposit maturity, referral fee allocation, and reserved funds for administrator-reviewed withdrawals.
+
+## Stack
+
+- Django / Django REST Framework, PostgreSQL, JWT authentication
+- React, Vite, Tailwind CSS, Recharts, Lucide icons
+- Safaricom Daraja STK Push and callback architecture; credentials are supplied through environment variables
+- Email backend configurable; console backend for local development
+
+## Development
+
+1. Install Python 3.11+ and Node 20+.
+2. Create a virtual environment and install `requirements.txt`.
+3. Copy `.env.example` to `.env`; set a long random `DJANGO_SECRET_KEY`. For PostgreSQL, set `DATABASE_URL`.
+4. Run `python manage.py migrate` and `python manage.py createsuperuser`. There is no public admin registration; Django's createsuperuser command provisions the single administrator.
+5. Run the API with `python manage.py runserver` and the UI with `npm install && npm run dev`.
+6. Create a frontend `.env` with `VITE_API_URL=http://127.0.0.1:8000/api`.
+
+The UI uses clearly labeled zero balances until authenticated API data is available. Never treat demo values as funds.
+
+## Run with Docker Compose
+
+Docker Compose starts PostgreSQL, the Django API, and an Nginx-served React build. The database is private to the Compose network and persists in the `postgres_data` volume.
+
+1. Install Docker Engine/Desktop with the Compose plugin.
+2. Copy `.env.example` to `.env`. Replace `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD` with long random values before starting. Keep `.env` out of version control.
+3. Start the stack with `docker compose up --build -d`.
+4. Create the one administrator with `docker compose exec api python manage.py createsuperuser`.
+5. Open `http://localhost:8080`. Check `docker compose ps` and `docker compose logs api` if a service is unhealthy.
+6. Stop the services with `docker compose down`; this keeps the database volume.
+
+The Compose entrypoint applies migrations before starting the single API container. For multiple API replicas, run migrations once as a release job and start containers with `SKIP_MIGRATIONS=1`. The frontend proxies `/api/`, `/django-admin/`, and `/static/` to Django. The API and database are not published on host ports.
+
+Compose defaults to `DEBUG=1` for local use. For deployment, set `DEBUG=0`, a real `ALLOWED_HOSTS`, HTTPS `FRONTEND_ORIGIN`, and put the web service behind a TLS reverse proxy that forwards `X-Forwarded-Proto`. Configure backups for the Postgres volume and a publicly reachable Daraja callback URL. Do not expose the development Compose setup directly to the internet.
+
+## Environment
+
+See `.env.example`. Never commit `.env`. Daraja requires sandbox consumer key/secret, shortcode, passkey and callback URL. A callback URL must be publicly reachable by Safaricom. The integration remains unavailable until configured. Use sandbox credentials and a sandbox shortcode for development. No live payment or payout should be enabled until provider permissions, business and compliance approvals are complete.
+
+## Database and administration
+
+PostgreSQL is recommended for production. SQLite is supported locally for development. Apply schema changes with `python manage.py makemigrations && python manage.py migrate`. Provision the one master administrator through a trusted deployment command (`createsuperuser`) or the platform's secure provisioning process, never through the public API. Django admin/API administrative access is restricted to staff users.
+
+## Main routes
+
+- `POST /api/auth/register/`, `POST /api/auth/token/`, `POST /api/auth/token/refresh/`
+- `GET/PATCH /api/profile/`, `GET /api/wallet/`, `GET /api/transactions/`
+- `POST /api/deposits/`, `POST /api/withdrawals/`
+- `GET /api/activities/`, `POST /api/activities/{id}/submit/`
+- `POST /api/daraja/callback/` (public provider callback; payloads are persisted and deduplicated)
+- `GET /api/admin/overview/`, `GET /api/admin/withdrawals/`, `POST /api/admin/withdrawals/{id}/decision/`
+
+## Financial rules
+
+Amounts are stored as integer KSh minor units. Confirmed deposits post balanced journal lines atomically: debit payment clearing for the gross, credit restricted user liability for 88%, and credit fee revenue for 12%. When referred, 2% of gross is reclassified from fee revenue to referral payable. Every restricted deposit matures at its own server-generated `confirmed_at + 72 hours`. Withdrawal requests atomically reserve eligible funds and admin decisions either consume or release the reservation. Activity awards require an approved submission and a funded budget.
+
+## Testing and deployment
+
+Run `python manage.py test`. Set `DEBUG=0`, strong secret, allowed hosts, HTTPS cookie settings, PostgreSQL, SMTP/Resend-compatible email provider, and a real callback URL for deployment. Host Django on an appropriate Python host (for example Render/Fly.io/AWS) and the Vite static frontend on Vercel. Configure CORS/CSRF origins, database backups, error monitoring, and webhook monitoring before production. Payouts require separate Daraja B2C configuration and explicit approval; this project does not mark a payout complete without a provider confirmation.
+
+This repository is an implementation foundation, not a claim of regulatory approval or live payment readiness. Review legal, tax, consumer-protection, payment-provider and data-protection requirements before launch.

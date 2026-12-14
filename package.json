@@ -1,0 +1,9 @@
+{
+  "name": "tawi-fintech-platform",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {"dev": "vite --host 0.0.0.0", "build": "vite build", "preview": "vite preview"},
+  "dependencies": {"@vitejs/plugin-react": "latest", "vite": "latest", "react": "latest", "react-dom": "latest", "recharts": "latest", "lucide-react": "latest", "clsx": "latest"},
+  "devDependencies": {"tailwindcss": "^3.4.17", "postcss": "latest", "autoprefixer": "latest"}
+}
