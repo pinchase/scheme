@@ -72,24 +72,25 @@ This repository can host the Vite frontend on Vercel while Django remains on Ren
 2. Set the Vercel project root to the repository root. Use the Vite framework preset, build command `npm run build`, and output directory `dist` (install command `npm ci`).
 3. Add the Vercel environment variable `VITE_API_URL` with the deployed API base URL, for example `https://scheme-dz8n.onrender.com/api`. This is a public API URL, not a secret. Vite embeds `VITE_` variables into the frontend at build time, so redeploy after changing it.
 4. After Vercel gives the project its production domain (for example `https://your-project.vercel.app`), add `FRONTEND_ORIGIN=https://your-project.vercel.app` to the Render web service environment. Keep the origin exact, without a trailing slash, and save/redeploy the Render service. If using multiple approved frontend domains, set `FRONTEND_ORIGINS` to a comma-separated list instead.
-5. In Render, make sure `DJANGO_SECRET_KEY`, `DEBUG=0`, `ALLOWED_HOSTS=scheme-dz8n.onrender.com`, and `DATABASE_URL` are set for this codebase. `DATABASE_URL` should be Render's internal PostgreSQL URL when the database and web service are in the same Render region. Free web services do not have a dashboard shell, so configure the service Start Command to run migrations before Gunicorn (see below).
+5. In Render, make sure `DJANGO_SECRET_KEY`, `DEBUG=0`, `ALLOWED_HOSTS=scheme-dz8n.onrender.com`, and `DATABASE_URL` are set for this codebase. `DATABASE_URL` should be Render's internal PostgreSQL URL when the database and web service are in the same Render region. For automatic migrations on Free, use the Docker runtime and the repository's `Dockerfile` (see below). If the existing service is native Python, use the Start Command workaround instead.
 6. Verify `https://scheme-dz8n.onrender.com/api/health/` reports `{"status":"ok","database":"ok"}`, then open the Vercel domain and check registration/login in the browser. The Render free web service may take time to wake after idle.
 
 Do not put `DJANGO_SECRET_KEY`, Daraja credentials, database credentials, or email credentials in Vercel. Only `VITE_API_URL` belongs in the frontend environment.
 
 ### Apply migrations on Render's free web-service plan
 
-The local `migrate` command only updates the local development database. On Render Free, dashboard Shell and the pre-deploy hook aren't available. Configure the deployed web service instead:
+The local `migrate` command only updates the local development database. On Render Free, dashboard Shell and the pre-deploy hook aren't available. The easiest setup for a Docker-runtime service is:
 
-1. In **Environment**, set `DATABASE_URL` to the Render PostgreSQL database's **Internal Database URL**. Confirm the database is in the same region as the web service. Set `DEBUG=0`, `DJANGO_SECRET_KEY`, and `ALLOWED_HOSTS=scheme-dz8n.onrender.com` as well.
-2. In **Settings → Build & Deploy → Start Command**, use:
+1. Confirm the Render web service uses **Docker** as its runtime and builds this repository's root `Dockerfile`. The Docker image entrypoint runs `python manage.py migrate --noinput` before Gunicorn and binds Gunicorn to Render's assigned `$PORT`.
+2. Set `DATABASE_URL` to the Render PostgreSQL database's **Internal Database URL**, and set `DEBUG=0`, `DJANGO_SECRET_KEY`, and `ALLOWED_HOSTS` in the service environment.
+3. Deploy the latest commit and check the deploy logs for `Applying core.0001_initial... OK`. Then check `/api/health/` for `{"status":"ok","database":"ok"}`.
 
-   ```sh
-   python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 60
-   ```
+Adding a Dockerfile does not change the runtime of an already-created native Python service. Render documents runtime changes through its API or a Blueprint; otherwise create a Docker web service from this repo and copy over the environment variables. If the service remains native Python, use this **Start Command** workaround:
 
-3. Save and manually deploy the latest commit. The start command applies `core.0001_initial` and Django's built-in migrations to the configured PostgreSQL database before starting Gunicorn. Check the Render deploy logs for `Applying core.0001_initial... OK`, then check `/api/health/` for `{"status":"ok","database":"ok"}`.
+```sh
+python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 60
+```
 
-This runs Django's idempotent migration command at each service start. That's a practical workaround for a single Free web instance, but it adds startup time. Paid Render web services can use the dedicated **Pre-Deploy Command** set to `python manage.py migrate --noinput`, which runs before each deploy. [Render Shell availability](https://render.com/docs/ssh), [Render deploy commands](https://render.com/docs/deploys)
+Set the environment variables above, save this Start Command, and deploy. Both approaches run migrations at startup, so startup takes longer. Paid Render web services can use the dedicated **Pre-Deploy Command** set to `python manage.py migrate --noinput` instead. [Render Shell availability](https://render.com/docs/ssh), [Render deploy commands](https://render.com/docs/deploys), [changing an existing service runtime](https://render.com/changelog/change-an-existing-services-runtime-via-api-or-blueprint)
 
 If there is no Render Postgres database, create one and set its URL before deploying. Render's free Postgres databases expire after 30 days, so that plan is suitable for testing and demos, not for retaining real member balances or financial records. [Render free-tier limitations](https://render.com/docs/free)

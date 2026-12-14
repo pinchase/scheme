@@ -12,4 +12,5 @@ COPY . .
 RUN chmod +x /app/docker-entrypoint.sh && python manage.py collectstatic --noinput && chown -R app:app /app
 USER app
 EXPOSE 8000
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "60"]
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
+CMD ["gunicorn", "config.wsgi:application", "--workers", "1", "--timeout", "60"]

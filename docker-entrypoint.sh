@@ -6,4 +6,9 @@ set -eu
 if [ "${SKIP_MIGRATIONS:-0}" != "1" ]; then
   python manage.py migrate --noinput
 fi
+
+# Render provides PORT at runtime; Compose uses the local 8000 default.
+if [ "${1:-}" = "gunicorn" ]; then
+  set -- "$@" --bind "0.0.0.0:${PORT:-8000}"
+fi
 exec "$@"
