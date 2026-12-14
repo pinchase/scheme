@@ -63,3 +63,16 @@ Amounts are stored as integer KSh minor units. Confirmed deposits post balanced 
 Run `python manage.py test`. Set `DEBUG=0`, strong secret, allowed hosts, HTTPS cookie settings, PostgreSQL, SMTP/Resend-compatible email provider, and a real callback URL for deployment. Host Django on an appropriate Python host (for example Render/Fly.io/AWS) and the Vite static frontend on Vercel. Configure CORS/CSRF origins, database backups, error monitoring, and webhook monitoring before production. Payouts require separate Daraja B2C configuration and explicit approval; this project does not mark a payout complete without a provider confirmation.
 
 This repository is an implementation foundation, not a claim of regulatory approval or live payment readiness. Review legal, tax, consumer-protection, payment-provider and data-protection requirements before launch.
+
+## Deploy the frontend to Vercel with the API on Render
+
+This repository can host the Vite frontend on Vercel while Django remains on Render. The included `vercel.json` sends browser routes such as `/login`, `/register`, and `/dashboard` back to the SPA entry point.
+
+1. Push this repository to GitHub, then create a Vercel project importing that repository.
+2. Set the Vercel project root to the repository root. Use the Vite framework preset, build command `npm run build`, and output directory `dist` (install command `npm ci`).
+3. Add the Vercel environment variable `VITE_API_URL` with the deployed API base URL, for example `https://scheme-dz8n.onrender.com/api`. This is a public API URL, not a secret. Vite embeds `VITE_` variables into the frontend at build time, so redeploy after changing it.
+4. After Vercel gives the project its production domain (for example `https://your-project.vercel.app`), add `FRONTEND_ORIGIN=https://your-project.vercel.app` to the Render web service environment. Keep the origin exact, without a trailing slash, and save/redeploy the Render service. If using multiple approved frontend domains, set `FRONTEND_ORIGINS` to a comma-separated list instead.
+5. In Render, make sure `DJANGO_SECRET_KEY`, `DEBUG=0`, `ALLOWED_HOSTS=scheme-dz8n.onrender.com`, and `DATABASE_URL` are set for this codebase. `DATABASE_URL` should be Render's internal PostgreSQL URL when the database and web service are in the same Render region. Run migrations for the deployed release and create the master admin through the Render Shell with `python manage.py createsuperuser`.
+6. Verify `https://scheme-dz8n.onrender.com/api/health/` reports `{"status":"ok","database":"ok"}`, then open the Vercel domain and check registration/login in the browser. The Render free web service may take time to wake after idle.
+
+Do not put `DJANGO_SECRET_KEY`, Daraja credentials, database credentials, or email credentials in Vercel. Only `VITE_API_URL` belongs in the frontend environment.
